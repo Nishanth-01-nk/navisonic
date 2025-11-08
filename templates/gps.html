@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GPS Navigation | NAVISONIC</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        body {
+            min-height: 100vh; margin: 0; padding: 0;
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: linear-gradient(120deg, #e0f7fa 0%, #fbeee6 65%, #e3edff 95%);
+            background-size: 200% 200%;
+            animation: gpsGradient 14s ease-in-out infinite;
+            display: flex; align-items: center; justify-content: center;
+        }
+        @keyframes gpsGradient {0% {background-position: 0% 50%;} 50% {background-position: 100% 50%;}100% {background-position: 0% 50%;}}
+        .gps-card {
+            background: rgba(255,255,255,0.8); box-shadow: 0 8px 32px rgba(100,158,170,0.13);
+            border-radius: 27px; padding: 2.5rem 2.1rem 2.3rem 2.1rem;
+            max-width: 470px; width: 100%;
+            backdrop-filter: blur(10px);
+            text-align: center;
+            animation: gpsFadeUp 1.09s cubic-bezier(.68,-0.55,.27,1.55);
+        }
+        @keyframes gpsFadeUp {0% {opacity: 0; transform: translateY(44px);}100% {opacity: 1; transform: translateY(0);}}
+        h1 {font-size: 2rem; font-weight: 800; color: #2196f3; margin-bottom: .9em;}
+        .nav-section {background: linear-gradient(90deg,#e3edff 0%,#fbeee6 98%);border-radius: 14px;box-shadow: 0 2px 12px rgba(100,158,170,0.09);padding: 1.2em .9em;margin-bottom: 1.5em;display: flex;flex-direction: column;align-items: center;}
+        .location-label {font-size: 1.09em;font-weight: 600;color: #149ea8;margin-bottom: .95em;display: flex; align-items: center; gap: 7px;}
+        .location-label i {color: #2196f3; font-size: 1.17em;}
+        .input-dest {padding: .55em 1em;font-size: 1em;width: 88%;border: none;outline: none;border-radius: 7px;background: #fafcff;box-shadow: 0 2px 8px rgba(120,158,200,0.05);margin-bottom: 1em;}
+        .navigate-btn, .next-btn {padding: .85em 2.2em;font-size: 1.08em;background: linear-gradient(90deg, #2196f3 30%, #fedcba 100%);color: #fff;font-weight: 700;border: none;border-radius: 1.1em;cursor: pointer;box-shadow: 0 4px 17px rgba(100,158,170,0.12);transition: background .25s, box-shadow .21s, transform .15s;}
+        .navigate-btn:hover, .navigate-btn:focus, .next-btn:hover, .next-btn:focus {background: linear-gradient(90deg, #febe68 0%, #2196f3 100%);box-shadow: 0 9px 20px rgba(102,50,160,0.14);transform: scale(1.04);}
+        .directions-card {margin-top: 1.2em;background: rgba(230,245,255,0.65);border-radius: 1em;box-shadow: 0 2px 9px rgba(100,86,200,0.07);padding: 1.18em 1em;color: #2196f3;font-size: 1.12em;word-break: break-word; min-height: 46px;transition: background .23s;}
+        .voice-hint {font-size: 1em; margin-top: 1.7em; color: #2196f3; background: rgba(245,245,255,0.26); border-radius: 6px; padding: .45em .9em; letter-spacing: .6px; display: inline-block;}
+        .loading {display: flex; align-items: center; justify-content: center;}
+        .loading i {margin-right: .9em; color: #2196f3; animation: spin 1.1s linear infinite;}
+        @keyframes spin {100% { transform: rotate(360deg);}}
+        @media(max-width:480px) {.gps-card { padding:1.2em .1em; max-width:99vw;}.nav-section { padding:.8em .20em;}h1{font-size:1.1em;}}
+    </style>
+</head>
+<body>
+    <div class="gps-card" aria-label="GPS Navigation">
+        <h1>
+            <i class="fas fa-location-arrow"></i> GPS Navigation
+        </h1>
+        <div class="nav-section">
+            <label class="location-label">
+                <i class="fas fa-map-marker-alt"></i>
+                Current location will be detected automatically!
+            </label>
+            <input class="input-dest" id="destInput" name="destination" type="text" placeholder="Enter destination (city, address, etc.)" required>
+            <button class="navigate-btn" type="button" id="navigateBtn">
+                <i class="fas fa-route"></i> Get Directions
+            </button>
+        </div>
+        <div class="directions-card" id="directionsBox"></div>
+        <button class="next-btn" id="nextBtn" style="display:none; margin-top:1em;">
+            <i class="fas fa-arrow-right"></i> Next Step
+        </button>
+        <div class="voice-hint">
+            Say <span style="color:#2196f3;font-weight:600;">navigate</span> to start, <span style="color:#febe68;font-weight:600;">next</span> for next step,<br>or <span style="color:#febe68;font-weight:600;">menu</span> to return.<br>
+            Destination can also be spoken!
+        </div>
+        <audio id="welcomeAudio" autoplay>
+            <source src="{{ url_for('static', filename='welcome.mp3') }}" type="audio/mpeg">
+        </audio>
+    </div>
+    <script>
+        let userLat = null, userLon = null;
+        let steps = [], stepIdx = 0; // Steps array and index
+
+        // Get current location automatically
+        function getCurrentLocation(cb) {
+            if ("geolocation" in navigator) {
+                navigator.geolocation.getCurrentPosition(
+                    pos => {
+                        userLat = pos.coords.latitude;
+                        userLon = pos.coords.longitude;
+                        cb();
+                    },
+                    err => {
+                        document.getElementById('directionsBox').textContent = "Could not detect location.";
+                        cb();
+                    }
+                );
+            } else {
+                document.getElementById('directionsBox').textContent = "Geolocation not supported!";
+                cb();
+            }
+        }
+
+        document.getElementById("navigateBtn").onclick = function(){
+            const dest = document.getElementById("destInput").value.trim();
+            if(!userLat && !userLon) {
+                getCurrentLocation(()=>requestDirections(dest));
+            } else {
+                requestDirections(dest);
+            }
+        };
+
+        function requestDirections(dest){
+            const box = document.getElementById("directionsBox");
+            box.innerHTML = '<div class="loading"><i class="fas fa-spinner"></i> Getting Directions...</div>';
+            document.getElementById("nextBtn").style.display = "none";
+            if(!dest || !userLat || !userLon) {
+                box.textContent = "Please provide destination and allow location.";
+                return;
+            }
+            fetch('/gps-navigation', {
+                method: 'POST',
+                headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({
+                    latitude: userLat,
+                    longitude: userLon,
+                    destination: dest
+                })
+            }).then(r => r.json())
+            .then(res => {
+                // Step parsing: expect backend to send a single string ("Step 1. ... Step 2. ...")
+                let stepsList = [];
+                if(res.directions && typeof res.directions === "string"){
+                    let parts = res.directions.split(/(?=\\b\\d+\\. )/g); // fallback
+                    if (parts.length < 2) parts = res.directions.split(/\\.(?= [A-Z])/g);
+                    else parts = parts.map(s=>s.trim());
+                    for (let p of parts) {
+                        let step = p.replace(/^\\d+\\.\\s*/, "").trim();
+                        if(step.length) stepsList.push(step);
+                    }
+                }
+                steps = stepsList.length > 0 ? stepsList : [(res.directions || "No directions received.")];
+                stepIdx = 0;
+                showStep();
+            })
+            .catch(() => {
+                steps = ["Error getting directions!"];
+                stepIdx = 0;
+                showStep();
+            });
+        }
+
+        function showStep(){
+            const box = document.getElementById("directionsBox");
+            if(steps.length > 0){
+                box.textContent = `Step ${stepIdx+1} of ${steps.length}: ${steps[stepIdx]}`;
+                speakDirections(steps[stepIdx]);
+                document.getElementById("nextBtn").style.display = (stepIdx+1 < steps.length) ? "" : "none";
+            } else {
+                box.textContent = "No directions received.";
+                speakDirections("No directions received.");
+                document.getElementById("nextBtn").style.display = "none";
+            }
+        }
+        document.getElementById("nextBtn").onclick = function(){
+            if(stepIdx+1 < steps.length){
+                stepIdx++;
+                showStep();
+            }
+        };
+
+        function speakDirections(txt){
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                let utter = new SpeechSynthesisUtterance(txt);
+                utter.lang = "en-US";
+                utter.rate = 1.02;
+                window.speechSynthesis.speak(utter);
+            }
+        }
+
+        document.getElementById("destInput").onkeyup = function(e){
+            if(e.key==="Enter") document.getElementById("navigateBtn").click();
+        }
+
+        // Continuous Voice navigation and step control
+        window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+        if (window.SpeechRecognition) {
+            recognition = new window.SpeechRecognition();
+            recognition.continuous = true;
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+
+            function ensureRecog() {
+                try { recognition.stop(); } catch(_) {}
+                recognition.start();
+            }
+
+            recognition.onresult = function(e) {
+                const transcript = e.results[e.results.length-1][0].transcript.trim().toLowerCase();
+                if (transcript.includes('navigate')) {
+                    document.getElementById('navigateBtn').click();
+                } else if (transcript.includes('menu')) {
+                    window.location.href = "/menu";
+                } else if (transcript.includes('next')) {
+                    if(document.getElementById("nextBtn").style.display !=="none"){
+                        document.getElementById("nextBtn").click();
+                    }
+                } else if (transcript.length > 4) {
+                    document.getElementById('destInput').value = transcript;
+                    document.getElementById('navigateBtn').click();
+                }
+                ensureRecog();
+            };
+            recognition.onerror = recognition.onend = ensureRecog;
+            window.onload = () => {getCurrentLocation(()=>{}); recognition.start();}
+        } else {
+            window.onload = () => getCurrentLocation(()=>{});
+        }
+    </script>
+</body>
+</html>

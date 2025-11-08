@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Environment Scan | NAVISONIC</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            background: linear-gradient(120deg,#d1faff 0%,#f0dbff 70%,#ffe1ef 100%);
+            background-size: 250% 250%;
+            animation: gradientBG 11s ease-in-out infinite;
+            font-family: "Segoe UI", Arial, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 50% 0%; }
+            50% { background-position: 100% 100%; }
+            100% { background-position: 50% 0%; }
+        }
+        .decor {
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.09;
+            z-index: 1;
+        }
+        .decor.d1 { width: 190px; height: 190px; top: 34px; left: -52px; background: #9ee2ff; animation: float1 16s alternate infinite;}
+        .decor.d2 { width: 130px; height: 130px; bottom: 85px; right: -75px; background: #e1c2fa; animation: float2 11s alternate infinite;}
+        .decor.d3 { width: 92px; height: 92px; top: 65%; left: 18px; background: #f6bdcd; animation: float3 13s alternate infinite;}
+        @keyframes float1 { 0%{transform:translateY(0);} 100%{transform:translateY(35px);} }
+        @keyframes float2 { 0%{transform:scale(1);} 100%{transform:scale(0.95) translateY(-31px);} }
+        @keyframes float3 { 0%{transform:translateY(0) scale(1);} 100%{transform:translateY(-20px) scale(1.07);} }
+        .scan-container {
+            background: rgba(255,255,255,0.65);
+            box-shadow: 0 8px 32px rgba(78,100,168,0.15);
+            border-radius: 24px;
+            padding: 2.2rem 1.7rem;
+            max-width: 400px;
+            width: 98vw;
+            min-width: 285px;
+            text-align: center;
+            position: relative;
+            z-index: 2;
+            backdrop-filter: blur(10px);
+            animation: popup 1.15s cubic-bezier(.68,-0.55,.27,1.55);
+        }
+        @keyframes popup {
+            0% { opacity: 0; transform: scale(0.89);}
+            100% { opacity: 1; transform: scale(1);}
+        }
+        h1 {
+            font-size: 1.55rem;
+            font-weight: 800;
+            color: #330169;
+            margin-bottom: 1.38rem;
+            letter-spacing: 1.02px;
+        }
+        .upload-btn, .live-btn {
+            font-size: 1.07rem;
+            font-weight: 700;
+            border: none;
+            background: linear-gradient(90deg,#74a8ff 0%,#ff9db5 100%);
+            box-shadow: 0 2px 10px rgba(110,80,220,0.13);
+            color: #fff;
+            border-radius: 1.2em;
+            padding: 0.9em 2em;
+            cursor: pointer;
+            margin: 0.38em 0.34em;
+            outline: none;
+            transition: transform .17s, box-shadow .22s, background .22s;
+        }
+        .upload-btn:hover, .live-btn:hover, .upload-btn:focus, .live-btn:focus {
+            background: linear-gradient(90deg,#761aff 45%,#51e9d2 100%);
+            transform: scale(1.032);
+            box-shadow: 0 9px 21px rgba(125,50,180,0.17);
+        }
+        .file-input {
+            display: none;
+        }
+        .camera-wrap {
+            margin: 1.2rem 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #cameraStream {
+            border-radius: 13px;
+            margin-top: .75rem;
+            box-shadow: 0 4px 16px rgba(20,30,90,0.13);
+            width: 230px; max-width: 95vw; aspect-ratio: 4/3;
+        }
+        .scan-result {
+            margin-top: 1.2rem;
+            font-size: 1.12rem;
+            min-height: 2.4em;
+            color: #393970;
+            font-weight: 600;
+            word-break: break-word;
+        }
+        .scan-icons {
+            font-size: 1.5em;
+            margin-top: 0.47em;
+            color: #726feed;
+            display: flex; 
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: .52em;
+        }
+        .voice-hint {
+            font-size: 1em;
+            margin-top: 1.1em;
+            color: #501aae;
+            background: rgba(230,238,255,0.28);
+            border-radius: 7px;
+            padding: .48em .9em;
+            letter-spacing: .5px;
+            display: inline-block;
+        }
+        @media (max-width:500px) {
+            .scan-container { max-width:98vw; padding:.7rem .1rem;}
+            h1 { font-size:1.02rem;}
+            .upload-btn, .live-btn { font-size:.99rem; padding:.7em 1.1em;}
+        }
+    </style>
+</head>
+<body>
+    <div class="decor d1"></div>
+    <div class="decor d2"></div>
+    <div class="decor d3"></div>
+    <div class="scan-container" aria-label="Scan Environment">
+        <h1><i class="fas fa-camera"></i> Environment Scan</h1>
+        <form id="uploadForm" enctype="multipart/form-data" style="margin-top:1.1em;">
+            <input type="file" accept="image/*" class="file-input" id="fileInput">
+            <button type="button" class="upload-btn" onclick="document.getElementById('fileInput').click();">
+                <i class="fas fa-upload"></i> Upload Image
+            </button>
+            <button type="button" class="live-btn" onclick="startCamera()">
+                <i class="fas fa-video"></i> Use Live Camera
+            </button>
+        </form>
+        <div class="camera-wrap" id="cameraWrap" style="display:none;">
+            <video id="cameraStream" autoplay playsinline></video>
+            <button type="button" class="upload-btn" style="margin-top:.7em;" onclick="captureAndSend()">Scan Frame</button>
+            <button type="button" class="live-btn" style="margin-top:.7em;" onclick="stopCamera()">Stop Camera</button>
+        </div>
+        <div class="scan-result" id="resultText"></div>
+        <div class="scan-icons" id="resultIcons"></div>
+        <div class="voice-hint">
+            Say <span style="color:#501aae;font-weight:600;">upload</span>, <span style="color:#501aae;font-weight:600;">live</span>, <span style="color:#501aae;font-weight:600;">scan</span>, <span style="color:#501aae;font-weight:600;">stop</span>, or <span style="color:#501aae;font-weight:600;">menu</span>
+        </div>
+    </div>
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const resultText = document.getElementById('resultText');
+        const resultIcons = document.getElementById('resultIcons');
+        let mediaStream = null;
+
+        function speakResult(text){
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                let utter = new SpeechSynthesisUtterance(text);
+                utter.lang = "en-US";
+                utter.rate = 1.04;
+                window.speechSynthesis.speak(utter);
+            }
+        }
+
+        fileInput.addEventListener('change', async function() {
+            if(this.files.length > 0){
+                const formData = new FormData();
+                formData.append("frame", this.files[0]);
+                scanEnvironment(formData);
+            }
+        });
+
+        async function scanEnvironment(formData) {
+            resultText.textContent = "Scanning...";
+            resultIcons.innerHTML = '';
+            const response = await fetch("/environment-scan", {
+                method: "POST",
+                body: formData
+            });
+            const data = await response.json();
+            resultText.textContent = data.description || "No result.";
+            speakResult(data.description || "No result.");
+            if(data.objects && Array.isArray(data.objects)) {
+                resultIcons.innerHTML = data.objects.map(o => iconForObject(o)).join('');
+            }
+        }
+
+        function iconForObject(obj) {
+            const map = {
+                'person':'<i class="fas fa-user"></i>',
+                'car':'<i class="fas fa-car"></i>',
+                'tree':'<i class="fas fa-tree"></i>',
+                'cell phone':'<i class="fas fa-mobile-alt"></i>',
+                'dog':'<i class="fas fa-dog"></i>',
+                'cat':'<i class="fas fa-cat"></i>',
+                'bottle':'<i class="fas fa-wine-bottle"></i>',
+                'cup':'<i class="fas fa-mug-hot"></i>',
+                'chair':'<i class="fas fa-chair"></i>',
+                'backpack':'<i class="fas fa-backpack"></i>'
+            };
+            return map[obj.toLowerCase()] || `<i class="fas fa-circle"></i>`;
+        }
+
+        function startCamera() {
+            const wrap = document.getElementById('cameraWrap');
+            wrap.style.display = 'flex';
+            navigator.mediaDevices.getUserMedia({ video: true }).then(stream => {
+                mediaStream = stream;
+                document.getElementById('cameraStream').srcObject = stream;
+            }).catch(() => { resultText.textContent = "Failed to access camera."; speakResult("Failed to access camera."); });
+        }
+        function stopCamera() {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+            document.getElementById('cameraWrap').style.display = 'none';
+        }
+        async function captureAndSend() {
+            const video = document.getElementById('cameraStream');
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'));
+            const formData = new FormData();
+            formData.append('frame', blob, 'live.jpg');
+            scanEnvironment(formData);
+        }
+
+        // Voice commands: robust and restarts after use
+        window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+        if (window.SpeechRecognition) {
+            recognition = new window.SpeechRecognition();
+            recognition.continuous = true; // continuous mode!
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+
+            function restartRecognition() {
+                try { recognition.stop(); } catch (_) {}
+                recognition.start();
+            }
+
+            recognition.onresult = function(e) {
+                if (!e.results.length) return;
+                const transcript = e.results[e.results.length-1][0].transcript.trim().toLowerCase();
+                if (transcript.includes('upload')) {
+                    document.getElementById('fileInput').click();
+                } else if (transcript.includes('live') || transcript.includes('camera')) {
+                    startCamera();
+                } else if (transcript.includes('scan')) {
+                    if (document.getElementById('cameraWrap').style.display === 'flex') {
+                        captureAndSend();
+                    } else {
+                        speakResult("Camera must be started before scan.");
+                    }
+                } else if (transcript.includes('stop')) {
+                    stopCamera();
+                } else if (transcript.includes('menu')) {
+                    window.location.href = "/menu";
+                }
+                // Restart after every command (ensure microphone stays available)
+                restartRecognition();
+            };
+            recognition.onerror = recognition.onend = restartRecognition;
+
+            window.onload = () => recognition.start();
+        }
+    </script>
+</body>
+</html>
+</body>
+</html>

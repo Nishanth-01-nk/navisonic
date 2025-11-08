@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Welcome | NAVISONIC</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background: linear-gradient(120deg, #b0c6ff 0%, #dbeafe 65%, #f4d8f2 95%);
+            background-size: 200% 200%;
+            animation: gradientShift 8s ease-in-out infinite;
+            height: 100vh;
+            font-family: "Segoe UI", Arial, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            min-height: 100vh;
+        }
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .container {
+            background: rgba(255,255,255,0.65);
+            box-shadow: 0 8px 32px 0 rgba(70,100,180,0.13);
+            backdrop-filter: blur(11px);
+            border-radius: 22px;
+            padding: 3rem 2.2rem 2.3rem 2.2rem;
+            text-align: center;
+            animation: upin 1.3s cubic-bezier(.68,-0.55,.27,1.55);
+            position: relative;
+            z-index: 2;
+            min-width: 350px;
+            max-width: 400px;
+        }
+        @keyframes upin {
+            0% { opacity: 0; transform: translateY(42px);}
+            100% { opacity: 1; transform: translateY(0);}
+        }
+        h1 {
+            font-weight: 800;
+            font-size: 2.3rem;
+            line-height: 1.18;
+            color: #231664;
+            margin-bottom: 1.2rem;
+            letter-spacing: 1.5px;
+        }
+        .prompt {
+            font-size: 1.18rem;
+            color: #324076;
+            margin-bottom: 2.2rem;
+        }
+        .prompt span {
+            color: #698eff;
+            font-weight: bold;
+            font-size: 1.1em;
+            letter-spacing: .5px;
+        }
+        .start-btn {
+            padding: 1.05rem 2.5rem;
+            font-size: 1.18rem;
+            border: none;
+            outline: none;
+            background: linear-gradient(90deg, #698eff 40%, #bd51ed 100%);
+            color: #fff;
+            border-radius: 1.2em;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 22px rgba(80,80,160,0.14);
+            transition: transform .2s, box-shadow .27s, background .27s;
+            letter-spacing: .5px;
+        }
+        .start-btn:hover, .start-btn:focus {
+            background: linear-gradient(90deg, #5945b6 0%, #fd89b6 100%);
+            transform: scale(1.04);
+            box-shadow: 0 10px 20px rgba(70,100,180,0.18);
+        }
+        .circle {
+            position: absolute;
+            border-radius: 100%;
+            opacity: 0.15;
+            z-index: 1;
+        }
+        .circle1 { 
+            width: 190px; height: 190px; left: -70px; top: 32px; background: #8b6dff;
+            animation: float1 15s ease-in-out infinite alternate;
+        }
+        .circle2 { 
+            width: 100px; height: 100px; right: -48px; top: 90px; background: #f1bfda;
+            animation: float2 10s ease-in-out infinite alternate;
+        }
+        .circle3 {
+            width: 90px; height: 90px; left: 16px; bottom: -35px; background: #95f3e5;
+            animation: float3 12s ease-in-out infinite alternate;
+        }
+        @keyframes float1 { 0%{ transform: translateY(0);} 100%{ transform: translateY(36px);} }
+        @keyframes float2 { 0%{ transform: scale(1.1);} 100%{ transform: scale(0.88) translateY(-19px);} }
+        @keyframes float3 { 0%{ transform: translateY(0) scale(1);} 100%{ transform: translateY(-23px) scale(1.12);} }
+
+        #visualizer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100vw;
+            height: 90px;
+            z-index: 5;
+            opacity: 0.88;
+        }
+        @media (max-width: 480px) {
+            .container { min-width: 0; max-width: 97vw; padding: 2rem .3rem;}
+            h1 { font-size: 1.33rem;}
+        }
+    </style>
+</head>
+<body>
+    <div class="circle circle1"></div>
+    <div class="circle circle2"></div>
+    <div class="circle circle3"></div>
+    <canvas id="visualizer"></canvas>
+    <div class="container" aria-label="Welcome Section">
+        <h1>Welcome to NAVISONIC</h1>
+        <div class="prompt">Say <span>start</span> to continue.</div>
+        <button class="start-btn" onclick="gotoMenu()">Start</button>
+        <audio id="welcomeAudio" autoplay>
+            <source src="{{ url_for('static', filename='welcome.mp3') }}" type="audio/mpeg">
+        </audio>
+    </div>
+    <script>
+        // Visualizer setup (preserved and improved)
+        const canvas = document.getElementById('visualizer');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = 90;
+        let audioCtx, analyser, dataArray, source;
+        async function initVisualizer() {
+            try {
+                if (!navigator.mediaDevices) return;
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                source = audioCtx.createMediaStreamSource(stream);
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 128;
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+                source.connect(analyser);
+                drawVisualizer();
+            } catch (err) {
+                // gracefully degrade silent if mic not allowed
+            }
+        }
+        function drawVisualizer() {
+            requestAnimationFrame(drawVisualizer);
+            analyser.getByteFrequencyData(dataArray);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const barWidth = canvas.width / dataArray.length * 2.2;
+            let x = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                const barHeight = dataArray[i] * 1.16;
+                ctx.fillStyle = `rgba(${90 + barHeight}, ${190 - barHeight}, ${255}, 0.67)`;
+                ctx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
+                x += barWidth + 0.65;
+            }
+        }
+        initVisualizer();
+
+        function gotoMenu() {
+            window.location.href = "/menu";
+        }
+
+        // Voice command handling (unchanged)
+        window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (window.SpeechRecognition) {
+            const recognition = new window.SpeechRecognition();
+            recognition.continuous = false;
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+            recognition.onresult = function(e) {
+                const transcript = e.results[0][0].transcript.trim().toLowerCase();
+                if (transcript.includes('start')) {
+                    window.location.href = "/menu";
+                }
+            };
+            window.onload = () => recognition.start();
+        }
+    </script>
+</body>
+</html>
